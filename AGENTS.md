@@ -257,6 +257,8 @@ Use semantic versioning pragmatically:
 
 The version in `package.json`, plugin runtime metadata, OpenAPI info and documentation must agree.
 
+Published versions must increase monotonically: a stable release must be newer than every stable version already on npm (for example, never publish `2.3.x` after `2.5.x`). Day-to-day work lands on `development`; releases are merged to `main` and published only by pushing a `vX.Y.Z` tag, which runs `.github/workflows/release.yml` and its `scripts/check-release-version.js` gate.
+
 ## 16. Dependency discipline
 
 Keep runtime dependencies small and justified, especially for Raspberry Pi and vessel installations.

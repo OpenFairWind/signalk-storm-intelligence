@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 2.6.0 - unreleased (development)
+
+This release supersedes the `2.3.0`/`2.3.1` npm publications, which carried newer code than `2.5.9` under a lower version number. It includes the vessel-relative storm impact overlay introduced there.
+
+- Fixed own-ship navigation input: Signal K `getSelfPath()` full-model leaves (`{ value, timestamp }`) are now unwrapped, so position, SOG and COG reach storm, lightning, prefetch and Weather API evaluation as numbers instead of objects; malformed positions are rejected and source timestamps are exposed.
+- Fixed impact/ETA timing: hazard resources, impact markers and operational ETAs now use the vessel state and UTC instant sampled for the inference cycle instead of the vessel state and clock at read time. Operational ETAs carry `eta.referenceTime`; hazard `generatedAt` is the evaluation instant.
+- Hardened legacy HRD ZIP parsing with entry-count, per-entry and total decompressed-size limits, declared-size verification and rejection of ambiguous duplicate members.
+- Upgraded `adm-zip` to 0.6.1 (GHSA-vwc7-r8mq-g2x9, GHSA-7q85-xj36-vmfc and related advisories) and resolved dev-dependency audit findings.
+- Added the `.` glyph to hazard-tile labels so fractional severities render correctly.
+- Replaced the hand-maintained `npm run lint` file list with `scripts/lint.js`, which syntax-checks every first-party JavaScript file (several modules were previously unchecked).
+- Added GitHub Actions CI (Node 20/22/24, Linux x64/arm64, macOS), ran the Signal K plugin workflow on `development`, added a tag-driven npm release workflow with provenance and a monotonic-version release gate, and added Dependabot.
+
 ## 2.5.9 - 2026-08-21
 
 - Fixed Radar-DPC VMI/SRI/accumulated-rain overlays to render the current v2 time-qualified WebP data tiles instead of associating new REST timestamps with divergent legacy-WMS imagery; transport, decoding and palettes remain isolated in the Radar-DPC adapter.

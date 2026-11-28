@@ -18,6 +18,17 @@ navigation.courseOverGroundTrue
 
 Angles/speeds follow Signal K unit conventions. Missing navigation reduces the available threat calculations; the runtime should expose that degraded state rather than inventing vessel motion.
 
+Signal K server's `app.getSelfPath()` returns full-model leaves (`{ value, $source, timestamp }`). `lib/signalk-values.js` unwraps them (bare values are also accepted) and normalizes the own-ship state to:
+
+| Field | Unit | Notes |
+| --- | --- | --- |
+| `position` | WGS84 degrees | `null` unless latitude ∈ [−90, 90] and longitude ∈ [−180, 180] are finite. |
+| `sog` | m/s | `null` when missing or non-numeric. |
+| `cog` | radians (true) | `null` when missing or non-numeric; a missing COG means the vessel is treated as stationary in path projections. |
+| `timestamps` | ISO-8601 UTC | Source timestamps of each leaf, preserved so consumers can judge staleness. |
+
+The vessel state is sampled once per inference cycle. Hazard resources, impact markers and operational ETAs all refer to that evaluation instant and that sampled state, not to the time a client reads them.
+
 ## 3. Onboard environmental paths
 
 Current fusion reads standard environmental paths including:

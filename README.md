@@ -1,5 +1,6 @@
 # Signal K Storm Intelligence
 
+[![CI](https://github.com/OpenFairWind/signalk-storm-intelligence/actions/workflows/ci.yml/badge.svg)](https://github.com/OpenFairWind/signalk-storm-intelligence/actions/workflows/ci.yml)
 [![Signal K Plugin CI](https://github.com/OpenFairWind/signalk-storm-intelligence/actions/workflows/plugin-ci.yml/badge.svg)](https://github.com/OpenFairWind/signalk-storm-intelligence/actions/workflows/plugin-ci.yml)
 [![npm](https://img.shields.io/npm/v/signalk-storm-intelligence)](https://www.npmjs.com/package/signalk-storm-intelligence)
 [![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-43853d)](package.json)
@@ -18,7 +19,7 @@ Storm Intelligence is **not** a replacement for official warnings, competent sea
 
 ## Current release
 
-This source tree is the `2.3.1` release line. Version 2 uses the application identity **Storm Intelligence**. The earlier `weatherRadar` Signal K Resource API remains available as a deprecated read-only compatibility alias during v2; new integrations should use `stormIntelligence`.
+This source tree is the `2.6.0` release line (development). Version 2 uses the application identity **Storm Intelligence**. The earlier `weatherRadar` Signal K Resource API remains available as a deprecated read-only compatibility alias during v2; new integrations should use `stormIntelligence`.
 
 ## Why this project exists
 
@@ -280,7 +281,7 @@ The repository provides deterministic unit/integration tests and opt-in live int
 npm run quality
 ```
 
-This runs repository consistency checks, syntax validation and the complete deterministic test suite. Network-dependent checks are intentionally separate:
+This runs repository consistency checks, syntax validation, the complete deterministic test suite with coverage thresholds and a production-dependency audit. GitHub Actions runs the same gate on every push to `main`/`development` and on pull requests (Node 20/22/24, Linux x64/arm64 and macOS, plus the canonical Signal K plugin workflow). Pushing a `vX.Y.Z` tag runs the release workflow, which refuses to publish a version that is not newer than every published stable version. Network-dependent checks are intentionally separate:
 
 ```bash
 npm run live-check

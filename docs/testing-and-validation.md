@@ -21,9 +21,28 @@ Run:
 npm run quality
 ```
 
-The command performs repository consistency checks, JavaScript syntax validation and the complete deterministic test suite. It must not require internet connectivity or secret credentials.
+The command performs repository consistency checks, JavaScript syntax validation of every first-party `.js` file (`scripts/lint.js` discovers files, so new adapters are never skipped), the complete deterministic test suite with coverage thresholds, and a production-dependency `npm audit`. Tests must not require internet connectivity or secret credentials; only the final audit step contacts the npm registry.
 
 `npm pack --dry-run` should additionally be reviewed before release to verify the intended package contents.
+
+### Continuous integration and delivery
+
+| Workflow | Trigger | Purpose |
+| --- | --- | --- |
+| `.github/workflows/ci.yml` | push to `main`/`development`, pull requests | `npm ci`, `npm run quality` and `npm pack --dry-run` on Node 20/22/24 (Linux x64), Node 22 on Linux arm64 and macOS. |
+| `.github/workflows/plugin-ci.yml` | push to `main`/`development`, pull requests | Canonical Signal K reusable plugin workflow (install, load, activation, schema, armv7 and server integration indicators used by the App Store). |
+| `.github/workflows/release.yml` | push of a `vX.Y.Z` tag | Release gate, quality checks, `npm publish --provenance`, GitHub release from the changelog section. |
+
+The release gate (`scripts/check-release-version.js`) refuses to publish unless the tag equals `v` + `package.json` version, `CHANGELOG.md` has a dated, non-empty section for that version, the version is not already on npm, and a stable version is newer than every published stable version. Prerelease tags (`vX.Y.Z-rc.N`) publish under the npm `next` dist-tag. Publishing requires the `NPM_TOKEN` repository secret.
+
+Release procedure:
+
+```bash
+git checkout main && git merge --no-ff development
+# set the release date in the CHANGELOG.md heading, then:
+git tag v$(node -p "require('./package.json').version")
+git push origin main --tags
+```
 
 ## 3. Provider validation
 

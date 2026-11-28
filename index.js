@@ -17,6 +17,7 @@ const { WeatherApiFusion, attachWeatherApiEvidence } = require('./lib/weather-ap
 const { renderLightningTile } = require('./lib/lightning-overlay')
 const { EnvironmentFusion } = require('./lib/environment-fusion')
 const { PACKAGE_VERSION } = require('./lib/version')
+const { selfVesselState } = require('./lib/signalk-values')
 
 const ADAPTERS = discoverAdapters()
 const OBSERVATION_ADAPTERS = discoverObservationAdapters()
@@ -164,7 +165,7 @@ function extensionManifest(pluginId, version) {
 module.exports = function (app) {
   const plugin = { id: 'signalk-storm-intelligence', name: 'Storm Intelligence', version: PACKAGE_VERSION }
   let cfg = { ...DEFAULTS }, providers = new Map(), observationProviders = new Map(), inferenceAlgorithms = new Map(), inferenceEngine, cache = makeCache(DEFAULTS.cacheEntries), charts = {}, storage, tileStore, environmentFusion, weatherApiFusion
-  let timer = null, startupTimer = null, running = false, busy = false, lastAcquired = {}, lastPrefetched = {}, cells = [], lightningStrikes = [], lightningState = 'normal', lightningMessage = '', environmentContext = {available:false}, weatherApiContext = {available:false}, hazardSnapshots = new Map(), hazardSequence = 0, activeHazardSlot = 0, lastAlarm = 'normal', lastAlarmText = '', lastError = null, assetsMounted = false
+  let timer = null, startupTimer = null, running = false, busy = false, lastAcquired = {}, lastPrefetched = {}, cells = [], cellsEvaluation = { evaluatedAt: null, vessel: null }, lightningStrikes = [], lightningState = 'normal', lightningMessage = '', environmentContext = {available:false}, weatherApiContext = {available:false}, hazardSnapshots = new Map(), hazardSequence = 0, activeHazardSlot = 0, lastAlarm = 'normal', lastAlarmText = '', lastError = null, assetsMounted = false
   const activeErrors = new Map()
   const syncLastError = () => { lastError = [...activeErrors.values()].at(-1)?.message || null }
   const err = (message, component = 'runtime') => { activeErrors.set(component, { message, at: new Date().toISOString() }); syncLastError(); app.error?.(message) }
@@ -172,7 +173,7 @@ module.exports = function (app) {
   const status = m => app.setPluginStatus?.(m)
 
   function dataDir() { return app.getDataDirPath?.() || path.join(process.cwd(), 'storm-intelligence-data') }
-  function vessel() { return { position: app.getSelfPath?.('navigation.position') || null, sog: app.getSelfPath?.('navigation.speedOverGround'), cog: app.getSelfPath?.('navigation.courseOverGroundTrue') } }
+  function vessel() { return selfVesselState(app) }
   function getProvider(id) { const p = providers.get(id); if (!p) throw Object.assign(new Error(`Radar mosaic provider not enabled: ${id}`), { statusCode: 404 }); return p }
   function getProduct(provider, product) { const m = provider.products()[product]; if (!m) throw Object.assign(new Error(`Unsupported product ${provider.id}:${product}`), { statusCode: 404 }); return m }
 
@@ -296,16 +297,16 @@ module.exports = function (app) {
     return result.buffer
   }
 
-  function publishHazardSnapshot(frameTime) {
+  function publishHazardSnapshot(frameTime, evaluation = cellsEvaluation) {
     if (!cfg.hazardOverlayEnabled) return
     const count = Math.max(1, Math.min(72, Number(cfg.hazardOverlaySlots) || 1))
     activeHazardSlot = hazardSequence % count
     hazardSequence++
-    hazardSnapshots.set(activeHazardSlot, { time: frameTime || new Date().toISOString(), cells: cells.map(c => ({ ...c })), vessel: vessel() })
+    hazardSnapshots.set(activeHazardSlot, { time: frameTime || new Date().toISOString(), evaluatedAt: evaluation.evaluatedAt, cells: cells.map(c => ({ ...c })), vessel: evaluation.vessel })
   }
 
   function currentHazards() {
-    return { source: cfg.stormSource, state: lastAlarm, activeSlot: activeHazardSlot, chartId: hazardChartId(activeHazardSlot), chartName: hazardChartName(activeHazardSlot), predictionMinutes: cfg.hazardPredictionMinutes, ...hazardsFromCells(cells, cfg.hazardPredictionMinutes, { vessel: vessel() }) }
+    return { source: cfg.stormSource, state: lastAlarm, activeSlot: activeHazardSlot, chartId: hazardChartId(activeHazardSlot), chartName: hazardChartName(activeHazardSlot), predictionMinutes: cfg.hazardPredictionMinutes, ...hazardsFromCells(cells, cfg.hazardPredictionMinutes, { vessel: cellsEvaluation.vessel, evaluatedAt: cellsEvaluation.evaluatedAt || undefined }) }
   }
 
   function hazardOverlayStatus() {
@@ -333,6 +334,11 @@ module.exports = function (app) {
     return { score, label, state, confidence }
   }
 
+  // Interception/closest-approach seconds are relative to the instant the vessel
+  // state was sampled for inference, not to the time a client reads the resource.
+  function evaluationEpochMs() { const ms = Date.parse(cellsEvaluation.evaluatedAt || ''); return Number.isFinite(ms) ? ms : Date.now() }
+  function evaluationEpochIso() { return new Date(evaluationEpochMs()).toISOString() }
+
   function operationalCell(cell) {
     const risk = operationalRisk(cell)
     const path = cell?.pathThreat || cell?.threat || {}
@@ -356,7 +362,7 @@ module.exports = function (app) {
       severity: Number.isFinite(Number(cell.severity)) ? Number(cell.severity) : null,
       confidence: risk.confidence,
       approaching,
-      eta: etaType ? { type: etaType, seconds: etaSec, at: new Date(Date.now() + Math.max(0, etaSec) * 1000).toISOString() } : null,
+      eta: etaType ? { type: etaType, seconds: etaSec, referenceTime: evaluationEpochIso(), at: new Date(evaluationEpochMs() + Math.max(0, etaSec) * 1000).toISOString() } : null,
       distanceMeters: Number.isFinite(distanceMeters) ? distanceMeters : null,
       closestApproach: Number.isFinite(minDistanceMeters) ? { distanceMeters: minDistanceMeters, seconds: Number.isFinite(minDistanceSec) ? minDistanceSec : null } : null,
       motion: cell.motion ? { speed: cell.motion.speed ?? null, course: cell.motion.course ?? null, confidence: cell.motion.confidence ?? null } : null,
@@ -477,7 +483,7 @@ module.exports = function (app) {
         const slot=Number(req.params.slot),z=Number(req.params.z),x=Number(req.params.x),y=Number(req.params.y)
         if (![slot,z,x,y].every(Number.isInteger) || slot < 0 || slot >= cfg.hazardOverlaySlots || z < cfg.minZoom || z > cfg.maxZoom) return res.status(400).end()
         const snap=hazardSnapshots.get(slot)
-        const b=renderHazardTile(snap?.cells || [],z,x,y,{predictionMinutes:cfg.hazardPredictionMinutes,vessel:snap?.vessel,evaluatedAt:snap?.time})
+        const b=renderHazardTile(snap?.cells || [],z,x,y,{predictionMinutes:cfg.hazardPredictionMinutes,vessel:snap?.vessel,evaluatedAt:snap?.evaluatedAt||snap?.time})
         res.set('Content-Type','image/png'); res.set('Cache-Control','public, max-age=15'); res.send(b)
       } catch (e) { res.status(500).end() }
     })
@@ -489,13 +495,15 @@ module.exports = function (app) {
     const t = splitTarget(target), provider = getProvider(t.providerId), meta = getProduct(provider, t.product)
     if (!productCapabilities(provider, meta).cells) return
     const features = await provider.cellsFromRaw(t.product, buffer)
-    const inferred = await inferenceEngine.infer({ snapshot:{epochMs:latest.epochMs,features}, vessel:vessel(), lightningStrikes, environmentContext, weatherApiContext, config:cfg, now:Date.now() })
+    const evaluatedAt = new Date().toISOString(), evaluationVessel = vessel()
+    const inferred = await inferenceEngine.infer({ snapshot:{epochMs:latest.epochMs,features}, vessel:evaluationVessel, lightningStrikes, environmentContext, weatherApiContext, config:cfg, now:Date.parse(evaluatedAt) })
     const inferenceHealth = inferenceEngine.describe().health
     if (!inferenceHealth.usable) {
       notify('warn', 'Storm inference unavailable; no all-clear can be established', { provider: t.providerId, product: t.product, time: latest.time, inference: inferenceHealth })
       throw new Error(`storm inference unavailable (${inferenceHealth.failedAlgorithms.join(', ') || 'no authoritative detector'})`)
     }
     cells = inferred.map(c => ({ ...c, provider: t.providerId, product: t.product, time: latest.time }))
+    cellsEvaluation = { evaluatedAt, vessel: evaluationVessel }
     publishHazardSnapshot(latest.time)
     const threatening = cells.find(c => c.state === 'alarm') || cells.find(c => c.state === 'warn')
     if (threatening) notify(threatening.state, stormMessage(threatening), { provider: t.providerId, product: t.product, time: latest.time, cell: threatening })

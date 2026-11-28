@@ -99,7 +99,7 @@ for (const file of files) {
   if (ext === '.md') checkMarkdownLinks(file, text)
 }
 
-for (const required of ['AGENTS.md', 'README.md', 'CHANGELOG.md', 'docs/README.md', 'docs/reproducibility.md', 'docs/reproducibility-manifest.schema.json', '.github/workflows/plugin-ci.yml']) {
+for (const required of ['AGENTS.md', 'README.md', 'CHANGELOG.md', 'docs/README.md', 'docs/reproducibility.md', 'docs/reproducibility-manifest.schema.json', '.github/workflows/plugin-ci.yml', '.github/workflows/ci.yml', '.github/workflows/release.yml', 'scripts/check-release-version.js']) {
   if (!fs.existsSync(path.join(ROOT, required))) fail(`missing required repository artifact: ${required}`)
 }
 

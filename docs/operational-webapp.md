@@ -46,6 +46,8 @@ An entry is considered approaching when at least one of the normalized threat in
 
 `impact` ETA is emitted only when the inference result predicts the moving storm polygon will intersect the projected vessel path. Otherwise, when available, the WebApp shows `closest-approach` ETA. The UI never labels closest approach as impact.
 
+`eta.seconds` is measured from `eta.referenceTime`, the UTC instant at which the vessel state was sampled for the inference cycle. `eta.at` is `referenceTime + seconds`; it is not recomputed relative to the time the dashboard is read.
+
 ### Operational risk score
 
 The dashboard uses a 0-100 **operational ranking score**, not a probability. It is intentionally transparent and currently combines:

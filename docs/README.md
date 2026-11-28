@@ -44,7 +44,7 @@ The documentation is organized as a technical and scientific reference for opera
 
 ## Repository engineering
 
-Repository-wide engineering, safety, testing, reproducibility and contribution rules are in [`../AGENTS.md`](../AGENTS.md). The normal deterministic release gate is:
+Repository-wide engineering, safety, testing, reproducibility and contribution rules are in [`../AGENTS.md`](../AGENTS.md). CI/CD workflows and the release procedure are described in [`testing-and-validation.md`](testing-and-validation.md#continuous-integration-and-delivery). The normal deterministic release gate is:
 
 ```bash
 npm run quality
