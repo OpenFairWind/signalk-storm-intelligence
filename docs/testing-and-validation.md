@@ -31,9 +31,15 @@ The command performs repository consistency checks, JavaScript syntax validation
 | --- | --- | --- |
 | `.github/workflows/ci.yml` | push to `main`/`development`, pull requests | `npm ci`, `npm run quality` and `npm pack --dry-run` on Node 22/24 (Linux x64), Node 22 on Linux arm64 and macOS. Node 20 runs the same checks and tests without coverage thresholds, which its test runner does not support. |
 | `.github/workflows/plugin-ci.yml` | push to `main`/`development`, pull requests | Canonical Signal K reusable plugin workflow (install, load, activation, schema, armv7 and server integration indicators used by the App Store). |
-| `.github/workflows/release.yml` | push of a `vX.Y.Z` tag | Release gate, quality checks, `npm publish --provenance`, GitHub release from the changelog section. |
+| `.github/workflows/release.yml` | push of a `vX.Y.Z` tag, or manual dispatch for an existing tag | Release gate, quality checks, `npm publish --provenance`, GitHub release from the changelog section. |
 
-The release gate (`scripts/check-release-version.js`) refuses to publish unless the tag equals `v` + `package.json` version, `CHANGELOG.md` has a dated, non-empty section for that version, the version is not already on npm, and a stable version is newer than every published stable version. Prerelease tags (`vX.Y.Z-rc.N`) publish under the npm `next` dist-tag. Publishing requires the `NPM_TOKEN` repository secret.
+The release gate (`scripts/check-release-version.js`) refuses to publish unless the tag equals `v` + `package.json` version, `CHANGELOG.md` has a dated, non-empty section for that version, the version is not already on npm, and a stable version is newer than every published stable version. Prerelease tags (`vX.Y.Z-rc.N`) publish under the npm `next` dist-tag. Publishing authenticates through npm trusted publishing (OIDC) when this repository and `release.yml` (environment `npm`) are registered as a trusted publisher in the package settings on npmjs.com; otherwise it uses the `NPM_TOKEN` secret. A failed or skipped publish can be retried for an existing tag from the Actions tab, or with:
+
+```bash
+gh workflow run release.yml --ref main -f tag=v2.6.0
+```
+
+Manual dispatch always checks out and publishes the tagged source.
 
 Release procedure:
 

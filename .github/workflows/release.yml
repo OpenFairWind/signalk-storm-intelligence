@@ -1,13 +1,27 @@
 name: Release
 
-# Publishes to npm when a semantic-version tag (vX.Y.Z) is pushed.
-# Requires the repository secret NPM_TOKEN (an npm automation token).
+# Publishes to npm when a semantic-version tag (vX.Y.Z) is pushed, or on manual
+# dispatch for an existing tag (for example after a failed publish). The tagged
+# source is always what gets published; this workflow file comes from the
+# dispatching branch.
+#
+# Authentication, in order of preference:
+#   1. npm trusted publishing (OIDC): configure this repository and workflow
+#      (release.yml, environment "npm") as a trusted publisher on npmjs.com.
+#      No secret is needed and provenance is attached automatically.
+#   2. The repository/environment secret NPM_TOKEN (an npm automation token).
 
 on:
   push:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
       - 'v[0-9]+.[0-9]+.[0-9]+-*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag to publish (e.g. v2.6.0)'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -24,29 +38,50 @@ jobs:
     permissions:
       contents: write
       id-token: write
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
+      - name: Validate tag name
+        run: |
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid release tag: $RELEASE_TAG"; exit 1
+          fi
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
           registry-url: 'https://registry.npmjs.org'
+      # Trusted publishing requires npm >= 11.5.1.
+      - run: npm install -g npm@11 --no-audit --no-fund
       - run: npm ci --no-audit --no-fund
       - name: Verify tag, changelog and registry ordering
-        run: node scripts/check-release-version.js "${GITHUB_REF_NAME}"
+        run: node scripts/check-release-version.js "$RELEASE_TAG"
       - run: npm run quality
       - run: npm pack --dry-run
       - name: Publish to npm
         run: |
-          if [[ "${GITHUB_REF_NAME}" == *-* ]]; then TAG=next; else TAG=latest; fi
+          if [[ "$RELEASE_TAG" == *-* ]]; then TAG=next; else TAG=latest; fi
+          if [[ -z "$NODE_AUTH_TOKEN" ]]; then
+            echo "NPM_TOKEN is not set; publishing through npm trusted publishing (OIDC)."
+            unset NODE_AUTH_TOKEN
+            # Drop setup-node's token placeholder so npm uses the OIDC exchange.
+            if [[ -n "${NPM_CONFIG_USERCONFIG:-}" && -f "$NPM_CONFIG_USERCONFIG" ]]; then sed -i '/_authToken/d' "$NPM_CONFIG_USERCONFIG"; fi
+          fi
           npm publish --provenance --access public --tag "$TAG"
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Create GitHub release
         run: |
-          node scripts/check-release-version.js --notes "${GITHUB_REF_NAME}" > release-notes.md
+          node scripts/check-release-version.js --notes "$RELEASE_TAG" > release-notes.md
           PRERELEASE=""
-          if [[ "${GITHUB_REF_NAME}" == *-* ]]; then PRERELEASE="--prerelease"; fi
-          gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --notes-file release-notes.md $PRERELEASE
+          if [[ "$RELEASE_TAG" == *-* ]]; then PRERELEASE="--prerelease"; fi
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --notes-file release-notes.md
+          else
+            gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" --notes-file release-notes.md $PRERELEASE --verify-tag
+          fi
         env:
           GH_TOKEN: ${{ github.token }}
