@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 2.6.0 - unreleased (development)
+## 2.6.0 - 2026-11-28
 
 This release supersedes the `2.3.0`/`2.3.1` npm publications, which carried newer code than `2.5.9` under a lower version number. It includes the vessel-relative storm impact overlay introduced there.
 
