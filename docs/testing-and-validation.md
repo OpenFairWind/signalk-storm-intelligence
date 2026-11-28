@@ -29,7 +29,7 @@ The command performs repository consistency checks, JavaScript syntax validation
 
 | Workflow | Trigger | Purpose |
 | --- | --- | --- |
-| `.github/workflows/ci.yml` | push to `main`/`development`, pull requests | `npm ci`, `npm run quality` and `npm pack --dry-run` on Node 20/22/24 (Linux x64), Node 22 on Linux arm64 and macOS. |
+| `.github/workflows/ci.yml` | push to `main`/`development`, pull requests | `npm ci`, `npm run quality` and `npm pack --dry-run` on Node 22/24 (Linux x64), Node 22 on Linux arm64 and macOS. Node 20 runs the same checks and tests without coverage thresholds, which its test runner does not support. |
 | `.github/workflows/plugin-ci.yml` | push to `main`/`development`, pull requests | Canonical Signal K reusable plugin workflow (install, load, activation, schema, armv7 and server integration indicators used by the App Store). |
 | `.github/workflows/release.yml` | push of a `vX.Y.Z` tag | Release gate, quality checks, `npm publish --provenance`, GitHub release from the changelog section. |
 

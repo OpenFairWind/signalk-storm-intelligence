@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed lightning freshness filtering to judge observation age at receipt, so strikes observed while the provider request was in flight are no longer discarded as future-dated (this also caused an intermittent Windows CI failure). Genuinely future-dated strikes are still rejected.
+- CI: the Node 20 job now runs every check and test without coverage thresholds, which the Node 20 test runner does not support.
+
 ## 2.6.0 - 2026-11-28
 
 This release supersedes the `2.3.0`/`2.3.1` npm publications, which carried newer code than `2.5.9` under a lower version number. It includes the vessel-relative storm impact overlay introduced there.

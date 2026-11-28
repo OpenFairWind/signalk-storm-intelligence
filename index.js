@@ -578,8 +578,10 @@ module.exports = function (app) {
     const dlat=cfg.lightningQueryRadiusNm*NM/111320,dlon=dlat/Math.max(.1,Math.cos(Number(pos.latitude)*Math.PI/180));const bounds=[Number(pos.longitude)-dlon,Number(pos.latitude)-dlat,Number(pos.longitude)+dlon,Number(pos.latitude)+dlat]
     const now=Date.now(),since=new Date(now-cfg.lightningLookbackMinutes*60000).toISOString(),until=new Date(now).toISOString(),all=[]
     for(const [id,p] of observationProviders){if(typeof p.observations!=='function')continue;try{const rows=await p.observations({type:'lightning',bounds,since,until,vessel:vessel()});for(const r of rows||[])all.push({...r,provider:r.provider||id});recovered(`lightning:${id}`)}catch(e){err(`Lightning ${id}: ${e.message}`,`lightning:${id}`)}}
-    const seen=new Set();lightningStrikes=all.filter(r=>{const k=`${r.provider}:${r.id}`;if(seen.has(k))return false;seen.add(k);const t=new Date(r.time).getTime(),age=now-t;return Number.isFinite(t)&&age>=0&&age<=cfg.lightningLookbackMinutes*60000}).sort((a,b)=>new Date(b.time)-new Date(a.time))
-    const summary=lightningSummary(lightningStrikes,pos,now),nearest=(summary.nearestStrikeMeters??Infinity)/NM
+    // Freshness is judged at receipt: a strike observed while the provider request was in flight is not future-dated.
+    const receivedAt=Math.max(now,Date.now())
+    const seen=new Set();lightningStrikes=all.filter(r=>{const k=`${r.provider}:${r.id}`;if(seen.has(k))return false;seen.add(k);const t=new Date(r.time).getTime(),age=receivedAt-t;return Number.isFinite(t)&&age>=0&&age<=cfg.lightningLookbackMinutes*60000}).sort((a,b)=>new Date(b.time)-new Date(a.time))
+    const summary=lightningSummary(lightningStrikes,pos,receivedAt),nearest=(summary.nearestStrikeMeters??Infinity)/NM
     let st='normal';if(summary.count30min>=cfg.lightningMinStrikes&&nearest<=cfg.lightningAlarmNm)st='alarm';else if(summary.count30min>=cfg.lightningMinStrikes&&nearest<=cfg.lightningWarningNm)st='warn'
     const msg=st==='normal'?'No nearby recent lightning detected':`Lightning ${st}: ${nearest.toFixed(1)} NM nearest strike, ${summary.count10min} strikes in 10 min${summary.jump.detected?', rapid increase detected':''}`
     if(st!==lightningState||msg!==lightningMessage){lightningState=st;lightningMessage=msg;notifyPath(cfg.lightningNotificationPath,st,msg,{summary,providers:[...observationProviders.keys()]})}
