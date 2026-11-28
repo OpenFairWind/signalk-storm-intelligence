@@ -2,8 +2,11 @@
 
 ## Unreleased
 
+## 2.6.1 - 2026-11-28
+
+- Hardened `StormEngine.evaluate` against wrapped or malformed own-ship positions from any caller (including replayed vessel logs): a position without finite, in-range coordinates now yields no distance or intersection instead of a false zero-distance alarm. Adapted from community PR #4 by @fakehec (fixes #3).
 - Fixed lightning freshness filtering to judge observation age at receipt, so strikes observed while the provider request was in flight are no longer discarded as future-dated (this also caused an intermittent Windows CI failure). Genuinely future-dated strikes are still rejected.
-- Release workflow: supports npm trusted publishing (OIDC) with `NPM_TOKEN` as fallback, and can be dispatched manually to publish an existing tag after a failed publish.
+- Release workflow: supports npm trusted publishing (OIDC) with `NPM_TOKEN` as fallback, can be dispatched manually to publish an existing tag after a failed publish, and reports actionable OIDC diagnostics when npm rejects the publish.
 - CI: the Node 20 job now runs every check and test without coverage thresholds, which the Node 20 test runner does not support.
 
 ## 2.6.0 - 2026-11-28

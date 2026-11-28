@@ -70,7 +70,13 @@ jobs:
             # Drop setup-node's token placeholder so npm uses the OIDC exchange.
             if [[ -n "${NPM_CONFIG_USERCONFIG:-}" && -f "$NPM_CONFIG_USERCONFIG" ]]; then sed -i '/_authToken/d' "$NPM_CONFIG_USERCONFIG"; fi
           fi
-          npm publish --provenance --access public --tag "$TAG"
+          echo "npm $(npm --version); OIDC token endpoint available: $([[ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]] && echo yes || echo no)"
+          if ! npm publish --provenance --access public --tag "$TAG"; then
+            if [[ -z "${NODE_AUTH_TOKEN:-}" ]]; then
+              echo "::error::npm rejected the OIDC publish. On npmjs.com, add a trusted publisher for this package: GitHub Actions, repository ${GITHUB_REPOSITORY}, workflow release.yml, environment npm. Or set the NPM_TOKEN secret."
+            fi
+            exit 1
+          fi
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Create GitHub release
