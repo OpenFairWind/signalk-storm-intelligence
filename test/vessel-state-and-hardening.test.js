@@ -83,3 +83,28 @@ test('HRD ZIP parser rejects oversized, ambiguous and incomplete archives', asyn
   await assert.rejects(parseHrdZip(zipOf([['a.dbf', 'y']]), limits), /no \.shp\/\.dbf/)
   await assert.rejects(parseHrdZip(zipOf([['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']]), limits), /too many entries/)
 })
+
+test('lightning observed during an in-flight provider request is fresh; future-dated strikes are still rejected', async () => {
+  const providerId = 'http-json-lightning'
+  const definition = { id: providerId, name: 'Latency test', defaults: { enabled: true }, create() { return { id: providerId, name: 'Latency test', capabilities: { points: true }, observations: async () => {
+    await new Promise(resolve => setTimeout(resolve, 30))
+    return [
+      { id: 'during-request', provider: providerId, time: new Date().toISOString(), latitude: 40, longitude: 14 },
+      { id: 'future', provider: providerId, time: new Date(Date.now() + 10 * 60000).toISOString(), latitude: 40, longitude: 14 }
+    ]
+  } } } }
+  const original = makePlugin._test.OBSERVATION_ADAPTERS.get(providerId)
+  makePlugin._test.OBSERVATION_ADAPTERS.set(providerId, definition)
+  const resources = []
+  const app = { registerResourceProvider: p => resources.push(p), getDataDirPath: () => path.join(os.tmpdir(), `storm-lightning-latency-${process.pid}`), setPluginStatus() {}, error() {}, handleMessage() {}, getSelfPath: p => p === 'navigation.position' ? wrapped({ latitude: 40, longitude: 14 }) : null }
+  const plugin = makePlugin(app)
+  try {
+    plugin.start({ backgroundEnabled: false, displayLayers: [], acquisitionTargets: [], prefetchEnabled: false, stormEnabled: false, inferenceAlgorithms: [], lightningEnabled: true, lightningProviders: [providerId], onboardEnvironmentEnabled: false, weatherApiObservationsEnabled: false })
+    await plugin._test.lightningCycle()
+    const lightning = (await resources.find(p => p.type === 'stormIntelligence').methods.listResources()).status.lightning
+    assert.deepEqual(lightning.observations.map(o => o.id), ['during-request'])
+  } finally {
+    plugin.stop()
+    makePlugin._test.OBSERVATION_ADAPTERS.set(providerId, original)
+  }
+})
