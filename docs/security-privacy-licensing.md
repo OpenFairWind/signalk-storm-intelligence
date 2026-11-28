@@ -42,13 +42,15 @@ Adapters must validate coordinates, product IDs, content types and response shap
 
 Untrusted identifiers must not become arbitrary filesystem paths. Provider/product keys should be validated against discovered capabilities before storage access.
 
+Provider archives are decompressed in memory only within fixed bounds. Legacy HRD ZIP/shapefile collections (`lib/hrd-parser.js`) are limited to 64 entries, 32 MiB per entry and 64 MiB in total; entries must declare a positive uncompressed size that matches the inflated output, and duplicate `.shp`/`.dbf`/`.prj` members are rejected as ambiguous. Nothing is extracted to disk.
+
 LLM output is untrusted even when schema-constrained. Candidate IDs, states and confidence values are validated before merging.
 
 ## 7. Dependency security
 
 The runtime intentionally keeps dependencies small. New dependencies should be assessed for maintenance activity, transitive risk, native build requirements and ARM64/vessel-platform support.
 
-Security advisories should be reviewed before release. A vulnerability in an optional provider/model integration should not justify weakening core input validation.
+Security advisories should be reviewed before release. `npm run quality` ends with `npm audit --omit=dev --audit-level=high`, and Dependabot (`.github/dependabot.yml`) proposes weekly npm and GitHub Actions updates against the `development` branch. A vulnerability in an optional provider/model integration should not justify weakening core input validation.
 
 ## 8. Data retention
 
